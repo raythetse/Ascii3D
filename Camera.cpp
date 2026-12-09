@@ -3,6 +3,7 @@
 #include "GameTimer.h"
 #include "InputManager.h"
 #include "Mat3.h"
+#include "MathFunctions.h"
 #include "Vec2.h"
 
 void Camera::update()
@@ -13,8 +14,8 @@ void Camera::update()
 
     if (diff.x != 0 || diff.y != 0) {
         m_rotation.x += diff.y * m_lookSpeed;
-        m_rotation.x = (m_rotation.x < -1.57 ? -1.57 : m_rotation.x);
-        m_rotation.x = (m_rotation.x > 1.57 ? 1.57 : m_rotation.x);
+        m_rotation.x = (m_rotation.x < -MF::HALFPI ? -MF::HALFPI : m_rotation.x);
+        m_rotation.x = (m_rotation.x > MF::HALFPI ? MF::HALFPI : m_rotation.x);
         m_rotation.y += diff.x * m_lookSpeed;
 
         Mat3 rotX; Mat3::fromAxisAngle({ 1.0, 0.0, 0.0 }, rotX, m_rotation.x);
@@ -82,7 +83,7 @@ Vec2 Camera::setViewportSize(Vec2 size)
     CONSOLE_FONT_INFO nFont;
     GetCurrentConsoleFont(hConsole, false, &nFont);
     COORD fontSize = GetConsoleFontSize(hConsole, nFont.nFont);
-    double fontRatio = fontSize.X ? fontSize.X / fontSize.Y : 0.5;
+    double fontRatio = fontSize.X ? static_cast<double>(fontSize.X) / fontSize.Y : 0.5;
     double sizeRatio = size.y / size.x;
     
     m_viewportSize = Vec2{ fontRatio * size.x / size.y, 1.0 }.getNormal() * 2.0;
