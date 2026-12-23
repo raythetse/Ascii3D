@@ -50,7 +50,7 @@ public:
 
 private:
     std::vector<VkPhysicalDevice> m_physicalDevices{};
-    std::vector<VkPhysicalDeviceProperties> m_pysicalDeviceProps{};
+    std::vector<VkPhysicalDeviceProperties> m_physicalDeviceProps{};
     size_t m_deviceIndex{};
 
     // Core persistent objects (Never touched on resize)

@@ -1,4 +1,5 @@
 #include "GameEngine.h"
+#include <conio.h>
 #include <execution>
 #include <limits>
 #include <ranges>
@@ -66,24 +67,32 @@ void GameEngine::run()
 
         while (true) {
             if (!selectSceneType()) break;
-            if (m_marchMode == MARCHINGMODE_HARDWARE) {
-                std::string shaderCode = m_scene->buildComputeShader();
-                FileHandler::saveShader(shaderCode, "ShaderSource.glsl");
-                m_vulkanManager->setShaderSource(shaderCode);
-                m_vulkanManager->setCanvasSize(static_cast<uint32_t>(m_dimensions.first), static_cast<uint32_t>(m_dimensions.second));
+            try {
+                if (m_marchMode == MARCHINGMODE_HARDWARE) {
+                    std::string shaderCode = m_scene->buildComputeShader();
+                    FileHandler::saveShader(shaderCode, "ShaderSource.glsl");
+                    m_vulkanManager->setShaderSource(shaderCode);
+                    m_vulkanManager->setCanvasSize(static_cast<uint32_t>(m_dimensions.first), static_cast<uint32_t>(m_dimensions.second));
+                }
+                GameTimer::reset();
+                m_camera.reset();
+                InputManager::reset();
+                while (true) {
+                    GameTimer::tick();
+                    if (!handleInput()) break;
+                    m_perfMonitor.sample(m_framePM, [this]() {
+                        update();
+                        march();
+                        render();
+                    });
+                    m_perfMonitor.printMonitors();
+                }
             }
-            GameTimer::reset();
-            m_camera.reset();
-            InputManager::reset();
-            while (true) {
-                GameTimer::tick();
-                if (!handleInput()) break;
-                m_perfMonitor.sample(m_framePM, [this]() {
-                    update();
-                    march();
-                    render();
-                });
-                m_perfMonitor.printMonitors();
+            catch (const std::exception& e) {
+                std::cout << "\n!!! GPU error: " << e.what() << "\n";
+                std::cout << "Press any key to continue...\n";
+                _getch();
+                break;
             }
         }
     }
@@ -180,12 +189,28 @@ bool GameEngine::selectRenderer()
 
     if (selection == 1) {
         m_marchMode = MARCHINGMODE_SOFTWARE;
-    } else if (m_vulkanManager->selectDevice(selection - 2)) {
-        m_marchMode = MARCHINGMODE_HARDWARE;
     }
     else {
-        std::cout << "\n!!! Error configuring selected device. Falling back to Software mode !!!\n";
-        m_marchMode = MARCHINGMODE_SOFTWARE;
+        bool deviceSelected{};
+        try {
+            deviceSelected = m_vulkanManager->selectDevice(selection - 2);
+        }
+        catch (const std::exception& e) {
+            std::cout << "\nError: " << e.what() << '\n';
+        }
+        catch (...) {
+            std::cout << "\n!!! Error: Unknown exception caught !!!\n";
+        }
+
+        if (deviceSelected) {
+            m_marchMode = MARCHINGMODE_HARDWARE;
+        }
+        else {
+            m_marchMode = MARCHINGMODE_SOFTWARE;
+            std::cout << "\n!!! Error configuring selected device. Falling back to Software mode !!!\n";
+            std::cout << "Press any key to continue...";
+            _getch();
+        }
     }
 
     return true;
@@ -385,7 +410,7 @@ void GameEngine::marchHardware()
     inputs.viewportSize[1]  = static_cast<float>(m_viewportSize.y);
 
     auto result = m_vulkanManager->renderFrame(inputs);
-    m_pixelField.fromHardware(result);
+    m_pixelField.fromHardware(result);    
 }
 
 void GameEngine::render()
